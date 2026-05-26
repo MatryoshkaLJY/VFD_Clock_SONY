@@ -1,0 +1,22 @@
+[Unit]
+Description=Quasar-DPA VFD Codex MQTT publisher
+Documentation=file:/home/matryoshka/nRF_SONYVFD/mcu/AGENTS.md
+After=default.target
+Conflicts=codex-vfd-bridge.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/matryoshka/nRF_SONYVFD
+Environment=PYTHONUNBUFFERED=1
+Environment=CODEX_VFD_HOST=127.0.0.1
+Environment=CODEX_VFD_PORT=8765
+Environment=CODEX_VFD_PC_DIR=/home/matryoshka/nRF_SONYVFD/pc
+Environment=CODEX_VFD_MQTT_URL=
+Environment=CODEX_VFD_EXTRA_ARGS=
+EnvironmentFile=-%h/.config/codex-vfd-bridge/publisher.env
+ExecStart=/usr/bin/python3 ${CODEX_VFD_PC_DIR}/codex_vfd_bridge.py --host ${CODEX_VFD_HOST} --port ${CODEX_VFD_PORT} --event-sink mqtt --no-monitor --mqtt-url ${CODEX_VFD_MQTT_URL} $CODEX_VFD_EXTRA_ARGS
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

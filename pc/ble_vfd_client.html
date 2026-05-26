@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quasar-DPA BLE VFD Client</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f7f4;
+      --panel: #ffffff;
+      --ink: #202427;
+      --muted: #667078;
+      --line: #d9ded9;
+      --accent: #0f766e;
+      --accent-dark: #0a5d56;
+      --warn: #b45309;
+      --err: #b91c1c;
+      --ok: #047857;
+      --shadow: 0 10px 28px rgba(32, 36, 39, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+    }
+
+    button {
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    button.primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+
+    button.primary:hover:not(:disabled) {
+      border-color: var(--accent-dark);
+      background: var(--accent-dark);
+    }
+
+    input,
+    textarea,
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 10px;
+    }
+
+    input[type="number"] {
+      min-width: 0;
+    }
+
+    input[type="range"] {
+      padding: 0;
+      accent-color: var(--accent);
+    }
+
+    label {
+      display: grid;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    label span {
+      color: var(--muted);
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    header {
+      border-bottom: 1px solid var(--line);
+      background: #ffffffd9;
+      backdrop-filter: blur(8px);
+    }
+
+    .topbar {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 14px 18px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 16px;
+      align-items: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 680;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .connection {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .status-pill {
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      padding: 7px 10px;
+      white-space: nowrap;
+      color: var(--muted);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status-pill.connected .status-dot {
+      background: var(--ok);
+    }
+
+    .status-pill.error .status-dot {
+      background: var(--err);
+    }
+
+    main {
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .panel h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 680;
+      letter-spacing: 0;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .command-row {
+      display: grid;
+      grid-template-columns: minmax(82px, 0.25fr) minmax(82px, 0.25fr) minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .compact-row {
+      display: grid;
+      grid-template-columns: minmax(82px, 0.25fr) minmax(82px, 0.25fr) auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .page-buttons {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .page-buttons button {
+      min-width: 0;
+      padding-inline: 0;
+    }
+
+    .segmented {
+      display: inline-grid;
+      grid-template-columns: repeat(2, minmax(70px, 1fr));
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+
+    .segmented button {
+      border: 0;
+      border-radius: 0;
+      min-height: 34px;
+      background: #fff;
+    }
+
+    .segmented button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .bar-preview {
+      display: grid;
+      grid-template-columns: repeat(11, minmax(0, 1fr));
+      gap: 3px;
+      min-height: 24px;
+      align-items: stretch;
+    }
+
+    .bar-seg {
+      border-radius: 4px;
+      border: 1px solid #cbd5d1;
+      background: #edf1ee;
+    }
+
+    .bar-seg.on {
+      border-color: var(--accent);
+      background: var(--accent);
+    }
+
+    .vfd-preview {
+      display: grid;
+      grid-template-columns: repeat(16, minmax(0, 1fr));
+      gap: 5px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #111917;
+    }
+
+    .cell {
+      min-width: 0;
+      aspect-ratio: 0.72;
+      border: 1px solid #273a36;
+      border-radius: 4px;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      overflow: hidden;
+      background: #16211e;
+    }
+
+    .cell-char {
+      display: grid;
+      place-items: center;
+      min-width: 0;
+      color: #9ff0d1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: clamp(10px, 1.65vw, 18px);
+      line-height: 1;
+    }
+
+    .cell-bar {
+      height: 26px;
+      display: grid;
+      grid-template-rows: repeat(11, 1fr);
+      gap: 1px;
+      padding: 3px;
+    }
+
+    .cell-bar span {
+      background: #20302c;
+    }
+
+    .cell-bar span.on {
+      background: #e7ff84;
+    }
+
+    .raw-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .log {
+      height: 338px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #111917;
+      color: #d8f3e8;
+      padding: 10px;
+      font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre-wrap;
+    }
+
+    .log .rx {
+      color: #fca5a5;
+    }
+
+    .log .tx {
+      color: #93c5fd;
+    }
+
+    .log .meta {
+      color: #a7f3d0;
+    }
+
+    .log .warn {
+      color: #fcd34d;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .warning {
+      color: var(--warn);
+    }
+
+    @media (max-width: 860px) {
+      .topbar {
+        grid-template-columns: 1fr;
+      }
+
+      .connection {
+        justify-content: flex-start;
+      }
+
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      .command-row,
+      .compact-row,
+      .raw-row,
+      .cols-2,
+      .cols-3 {
+        grid-template-columns: 1fr;
+      }
+
+      .page-buttons {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+
+      .vfd-preview {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="topbar">
+        <div>
+          <h1>Quasar-DPA BLE VFD Client</h1>
+          <div class="subtitle">Nordic UART Service / Web Bluetooth</div>
+        </div>
+        <div class="connection">
+          <span id="statusPill" class="status-pill">
+            <span class="status-dot"></span>
+            <span id="statusText">未连接</span>
+          </span>
+          <button id="connectButton" class="primary">连接</button>
+          <button id="disconnectButton" disabled>断开</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="grid">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>发送模式</h2>
+            <div class="segmented" role="group" aria-label="发送模式">
+              <button id="textModeButton" class="active" type="button">文本</button>
+              <button id="binaryModeButton" type="button">二进制</button>
+            </div>
+          </div>
+          <div class="hint">
+            文本模式发送换行命令；二进制模式发送 <code>A5 LEN OP PAYLOAD XOR</code> 帧。成功命令不会返回消息，错误会显示在日志里。
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>页面</h2>
+          <div class="page-buttons" id="pageButtons"></div>
+          <div class="compact-row">
+            <label>
+              <span>页面</span>
+              <input id="pageInput" type="number" min="0" max="8" value="1">
+            </label>
+            <label>
+              <span>操作</span>
+              <select id="pageAction">
+                <option value="show">显示页面</option>
+                <option value="clear">清空页面</option>
+              </select>
+            </label>
+            <button id="pageActionButton" class="primary">发送</button>
+          </div>
+          <div class="hint warning">Page 0 仍由谱面播放器刷新，写入后可能很快被覆盖；Page 8 是 OSD 页面。</div>
+        </div>
+
+        <div class="panel">
+          <h2>文本</h2>
+          <div class="command-row">
+            <label>
+              <span>页面</span>
+              <input id="textPage" type="number" min="0" max="8" value="1">
+            </label>
+            <label>
+              <span>起始 GRID</span>
+              <input id="textGrid" type="number" min="0" max="15" value="0">
+            </label>
+            <label>
+              <span>内容</span>
+              <input id="textContent" maxlength="64" value="HELLO VFD">
+            </label>
+            <button id="sendTextButton" class="primary">写文本</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Bar</h2>
+          <div class="grid cols-3">
+            <label>
+              <span>页面</span>
+              <input id="barPage" type="number" min="0" max="8" value="1">
+            </label>
+            <label>
+              <span>GRID</span>
+              <input id="barGrid" type="number" min="0" max="15" value="7">
+            </label>
+            <label>
+              <span>Mask</span>
+              <input id="barMaskHex" value="0x07ff">
+            </label>
+          </div>
+          <label>
+            <span>亮条数量</span>
+            <input id="barLevel" type="range" min="0" max="11" value="11">
+          </label>
+          <div id="barPreview" class="bar-preview" aria-hidden="true"></div>
+          <button id="sendBarButton" class="primary">设置 Bar</button>
+        </div>
+
+        <div class="panel">
+          <h2>原始命令</h2>
+          <div class="raw-row">
+            <label>
+              <span>文本命令</span>
+              <input id="rawCommand" value="TEXT 1 0 BLE READY">
+            </label>
+            <button id="sendRawButton">发送</button>
+          </div>
+          <div class="hint">这里始终按文本命令发送，并自动追加换行。</div>
+        </div>
+      </section>
+
+      <aside class="grid">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>本地预览</h2>
+            <button id="resetPreviewButton">重置</button>
+          </div>
+          <div id="vfdPreview" class="vfd-preview" aria-label="本地 VFD 预览"></div>
+          <div class="hint">预览只根据本客户端发送的命令更新，不会读取固件 framebuffer。</div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>日志</h2>
+            <button id="clearLogButton">清空</button>
+          </div>
+          <div id="log" class="log" role="log" aria-live="polite"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+    const NUS_RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+    const NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+    const DEVICE_NAME_PREFIX = 'Quasar-DPA';
+    const GRID_COUNT = 16;
+    const PAGE_COUNT = 9;
+
+    let device = null;
+    let server = null;
+    let rxChar = null;
+    let txChar = null;
+    let mode = 'text';
+    let activePage = 0;
+    let preview = createPreviewState();
+
+    const els = {
+      statusPill: document.getElementById('statusPill'),
+      statusText: document.getElementById('statusText'),
+      connectButton: document.getElementById('connectButton'),
+      disconnectButton: document.getElementById('disconnectButton'),
+      textModeButton: document.getElementById('textModeButton'),
+      binaryModeButton: document.getElementById('binaryModeButton'),
+      pageButtons: document.getElementById('pageButtons'),
+      pageInput: document.getElementById('pageInput'),
+      pageAction: document.getElementById('pageAction'),
+      pageActionButton: document.getElementById('pageActionButton'),
+      textPage: document.getElementById('textPage'),
+      textGrid: document.getElementById('textGrid'),
+      textContent: document.getElementById('textContent'),
+      sendTextButton: document.getElementById('sendTextButton'),
+      barPage: document.getElementById('barPage'),
+      barGrid: document.getElementById('barGrid'),
+      barMaskHex: document.getElementById('barMaskHex'),
+      barLevel: document.getElementById('barLevel'),
+      barPreview: document.getElementById('barPreview'),
+      sendBarButton: document.getElementById('sendBarButton'),
+      rawCommand: document.getElementById('rawCommand'),
+      sendRawButton: document.getElementById('sendRawButton'),
+      vfdPreview: document.getElementById('vfdPreview'),
+      resetPreviewButton: document.getElementById('resetPreviewButton'),
+      log: document.getElementById('log'),
+      clearLogButton: document.getElementById('clearLogButton'),
+    };
+
+    function createPreviewState() {
+      return Array.from({ length: PAGE_COUNT }, () => ({
+        chars: Array.from({ length: GRID_COUNT }, () => ' '),
+        bars: Array.from({ length: GRID_COUNT }, () => 0),
+      }));
+    }
+
+    function clampInt(value, min, max) {
+      const n = Number.parseInt(value, 10);
+      if (!Number.isFinite(n)) return min;
+      return Math.max(min, Math.min(max, n));
+    }
+
+    function parseMask(value) {
+      const text = String(value).trim();
+      const n = text.toLowerCase().startsWith('0x')
+        ? Number.parseInt(text.slice(2), 16)
+        : Number.parseInt(text, 10);
+      if (!Number.isFinite(n)) return 0;
+      return n & 0x07ff;
+    }
+
+    function maskFromLevel(level) {
+      const n = clampInt(level, 0, 11);
+      if (n <= 0) return 0;
+      return (1 << n) - 1;
+    }
+
+    function formatMask(mask) {
+      return '0x' + (mask & 0x07ff).toString(16).padStart(4, '0');
+    }
+
+    function textEncoderBytes(text) {
+      return new TextEncoder().encode(text);
+    }
+
+    function appendLog(kind, message) {
+      const time = new Date().toLocaleTimeString();
+      const line = document.createElement('div');
+      line.className = kind;
+      line.textContent = `[${time}] ${message}`;
+      els.log.appendChild(line);
+      els.log.scrollTop = els.log.scrollHeight;
+    }
+
+    function setStatus(text, state = 'idle') {
+      els.statusText.textContent = text;
+      els.statusPill.classList.toggle('connected', state === 'connected');
+      els.statusPill.classList.toggle('error', state === 'error');
+      els.connectButton.disabled = state === 'connected';
+      els.disconnectButton.disabled = state !== 'connected';
+    }
+
+    async function run(action) {
+      try {
+        await action();
+      } catch (err) {
+        appendLog('warn', err.message || String(err));
+      }
+    }
+
+    function assertBluetoothAvailable() {
+      if (!navigator.bluetooth) {
+        throw new Error('当前浏览器不支持 Web Bluetooth；请改用 pc/ble_vfd_client.py 原生客户端，或使用支持 Web Bluetooth 的 Chrome/Edge。');
+      }
+      if (!window.isSecureContext) {
+        throw new Error('Web Bluetooth 需要安全上下文；请通过 http://localhost 打开本页面。');
+      }
+    }
+
+    async function connect() {
+      try {
+        assertBluetoothAvailable();
+        appendLog('meta', 'requestDevice Quasar-DPA');
+        device = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: DEVICE_NAME_PREFIX }],
+          optionalServices: [NUS_SERVICE],
+        });
+        device.addEventListener('gattserverdisconnected', onDisconnected);
+
+        server = await device.gatt.connect();
+        const service = await server.getPrimaryService(NUS_SERVICE);
+        rxChar = await service.getCharacteristic(NUS_RX);
+        txChar = await service.getCharacteristic(NUS_TX);
+        await txChar.startNotifications();
+        txChar.addEventListener('characteristicvaluechanged', onNotification);
+
+        setStatus(device.name || DEVICE_NAME_PREFIX, 'connected');
+        appendLog('meta', `connected ${device.name || ''}`.trim());
+      } catch (err) {
+        setStatus('连接失败', 'error');
+        appendLog('warn', err.message || String(err));
+      }
+    }
+
+    function disconnect() {
+      if (device?.gatt?.connected) {
+        device.gatt.disconnect();
+      } else {
+        onDisconnected();
+      }
+    }
+
+    function onDisconnected() {
+      rxChar = null;
+      txChar = null;
+      server = null;
+      setStatus('未连接');
+      appendLog('meta', 'disconnected');
+    }
+
+    function onNotification(event) {
+      const bytes = new Uint8Array(event.target.value.buffer);
+      const text = new TextDecoder().decode(bytes).replace(/\n$/, '');
+      appendLog('rx', `RX ${text}`);
+    }
+
+    async function writeBytes(bytes, label) {
+      if (!rxChar) {
+        appendLog('warn', 'not connected');
+        return;
+      }
+
+      if (rxChar.properties.writeWithoutResponse && rxChar.writeValueWithoutResponse) {
+        await rxChar.writeValueWithoutResponse(bytes);
+      } else if (rxChar.properties.write && rxChar.writeValueWithResponse) {
+        await rxChar.writeValueWithResponse(bytes);
+      } else {
+        await rxChar.writeValue(bytes);
+      }
+      appendLog('tx', label);
+    }
+
+    function frame(op, payload) {
+      const len = 1 + payload.length;
+      const bytes = new Uint8Array(3 + len);
+      bytes[0] = 0xa5;
+      bytes[1] = len;
+      bytes[2] = op;
+      bytes.set(payload, 3);
+      let xor = len ^ op;
+      for (const b of payload) xor ^= b;
+      bytes[3 + len - 1] = xor;
+      return bytes;
+    }
+
+    async function sendTextCommand(command) {
+      await writeBytes(textEncoderBytes(command + '\n'), `TX text ${command}`);
+    }
+
+    async function sendBinaryCommand(op, payload, label) {
+      await writeBytes(frame(op, payload), `TX bin ${label}`);
+    }
+
+    async function sendShow(page) {
+      page = clampInt(page, 0, 8);
+      if (mode === 'binary') {
+        await sendBinaryCommand(0x01, new Uint8Array([page]), `SHOW ${page}`);
+      } else {
+        await sendTextCommand(`SHOW ${page}`);
+      }
+      activePage = page;
+      renderPreview();
+    }
+
+    async function sendClear(page) {
+      page = clampInt(page, 0, 8);
+      if (mode === 'binary') {
+        await sendBinaryCommand(0x02, new Uint8Array([page]), `CLR ${page}`);
+      } else {
+        await sendTextCommand(`CLR ${page}`);
+      }
+      preview[page].chars.fill(' ');
+      preview[page].bars.fill(0);
+      renderPreview();
+    }
+
+    async function sendDisplayText(page, grid, text) {
+      page = clampInt(page, 0, 8);
+      grid = clampInt(grid, 0, 15);
+      text = String(text);
+
+      if (mode === 'binary') {
+        const encoded = textEncoderBytes(text);
+        const max = Math.min(encoded.length, 16 - grid, 62);
+        const payload = new Uint8Array(2 + max);
+        payload[0] = page;
+        payload[1] = grid;
+        payload.set(encoded.slice(0, max), 2);
+        await sendBinaryCommand(0x03, payload, `TEXT ${page} ${grid} ${text.slice(0, max)}`);
+      } else {
+        await sendTextCommand(`TEXT ${page} ${grid} ${text}`);
+      }
+
+      for (let i = 0; i < text.length && grid + i < GRID_COUNT; i++) {
+        const code = text.charCodeAt(i);
+        preview[page].chars[grid + i] = code >= 0x20 && code <= 0x7e ? text[i] : ' ';
+      }
+      renderPreview();
+    }
+
+    async function sendBar(page, grid, mask) {
+      page = clampInt(page, 0, 8);
+      grid = clampInt(grid, 0, 15);
+      mask &= 0x07ff;
+
+      if (mode === 'binary') {
+        await sendBinaryCommand(0x04, new Uint8Array([
+          page,
+          grid,
+          mask & 0xff,
+          (mask >> 8) & 0xff,
+        ]), `BAR ${page} ${grid} ${formatMask(mask)}`);
+      } else {
+        await sendTextCommand(`BAR ${page} ${grid} ${formatMask(mask)}`);
+      }
+
+      preview[page].bars[grid] = mask;
+      renderPreview();
+    }
+
+    function renderBarPreview() {
+      const mask = parseMask(els.barMaskHex.value);
+      els.barPreview.innerHTML = '';
+      for (let i = 0; i < 11; i++) {
+        const seg = document.createElement('div');
+        seg.className = 'bar-seg' + ((mask & (1 << i)) ? ' on' : '');
+        els.barPreview.appendChild(seg);
+      }
+    }
+
+    function renderPreview() {
+      els.vfdPreview.innerHTML = '';
+      for (let grid = 0; grid < GRID_COUNT; grid++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+
+        const char = document.createElement('div');
+        char.className = 'cell-char';
+        char.textContent = preview[activePage].chars[grid] || ' ';
+
+        const bar = document.createElement('div');
+        bar.className = 'cell-bar';
+        const mask = preview[activePage].bars[grid] || 0;
+        for (let seg = 0; seg < 11; seg++) {
+          const tick = document.createElement('span');
+          tick.className = (mask & (1 << seg)) ? 'on' : '';
+          bar.appendChild(tick);
+        }
+
+        cell.appendChild(char);
+        cell.appendChild(bar);
+        els.vfdPreview.appendChild(cell);
+      }
+    }
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      els.textModeButton.classList.toggle('active', mode === 'text');
+      els.binaryModeButton.classList.toggle('active', mode === 'binary');
+      appendLog('meta', `mode ${mode}`);
+    }
+
+    function initPageButtons() {
+      for (let page = 0; page < PAGE_COUNT; page++) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = String(page);
+        button.addEventListener('click', () => {
+          els.pageInput.value = String(page);
+          run(() => sendShow(page));
+        });
+        els.pageButtons.appendChild(button);
+      }
+    }
+
+    function bindEvents() {
+      els.connectButton.addEventListener('click', connect);
+      els.disconnectButton.addEventListener('click', disconnect);
+      els.textModeButton.addEventListener('click', () => setMode('text'));
+      els.binaryModeButton.addEventListener('click', () => setMode('binary'));
+
+      els.pageActionButton.addEventListener('click', () => {
+        const page = els.pageInput.value;
+        if (els.pageAction.value === 'show') {
+          run(() => sendShow(page));
+        } else {
+          run(() => sendClear(page));
+        }
+      });
+
+      els.sendTextButton.addEventListener('click', () => {
+        run(() => sendDisplayText(els.textPage.value, els.textGrid.value, els.textContent.value));
+      });
+
+      els.sendBarButton.addEventListener('click', () => {
+        run(() => sendBar(els.barPage.value, els.barGrid.value, parseMask(els.barMaskHex.value)));
+      });
+
+      els.barLevel.addEventListener('input', () => {
+        els.barMaskHex.value = formatMask(maskFromLevel(els.barLevel.value));
+        renderBarPreview();
+      });
+
+      els.barMaskHex.addEventListener('input', renderBarPreview);
+
+      els.sendRawButton.addEventListener('click', () => {
+        run(() => sendTextCommand(els.rawCommand.value.trimEnd()));
+      });
+
+      els.rawCommand.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          run(() => sendTextCommand(els.rawCommand.value.trimEnd()));
+        }
+      });
+
+      els.resetPreviewButton.addEventListener('click', () => {
+        preview = createPreviewState();
+        activePage = 0;
+        renderPreview();
+      });
+
+      els.clearLogButton.addEventListener('click', () => {
+        els.log.innerHTML = '';
+      });
+    }
+
+    initPageButtons();
+    bindEvents();
+    renderBarPreview();
+    renderPreview();
+    setStatus('未连接');
+  </script>
+</body>
+</html>

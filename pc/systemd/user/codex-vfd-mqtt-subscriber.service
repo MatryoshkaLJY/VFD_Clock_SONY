@@ -1,0 +1,22 @@
+[Unit]
+Description=Quasar-DPA VFD MQTT BLE subscriber and system monitor
+Documentation=file:/home/matryoshka/nRF_SONYVFD/mcu/AGENTS.md
+After=default.target
+Conflicts=codex-vfd-bridge.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/matryoshka/nRF_SONYVFD
+Environment=PYTHONUNBUFFERED=1
+Environment=CODEX_VFD_PC_DIR=/home/matryoshka/nRF_SONYVFD/pc
+Environment=CODEX_VFD_MQTT_URL=
+Environment=CODEX_VFD_DEVICE_PREFIX=Quasar-DPA
+Environment=CODEX_VFD_MONITOR_PAGE=1
+Environment=CODEX_VFD_EXTRA_ARGS=
+EnvironmentFile=-%h/.config/codex-vfd-bridge/subscriber.env
+ExecStart=/usr/bin/python3 ${CODEX_VFD_PC_DIR}/codex_vfd_bridge.py --event-source mqtt --event-sink ble --mqtt-url ${CODEX_VFD_MQTT_URL} --device-prefix ${CODEX_VFD_DEVICE_PREFIX} --monitor-page ${CODEX_VFD_MONITOR_PAGE} $CODEX_VFD_EXTRA_ARGS
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

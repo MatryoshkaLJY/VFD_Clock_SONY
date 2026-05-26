@@ -1,0 +1,3 @@
+# Python dependencies for the PC-side VFD tools.
+dbus-next>=0.2.3
+paho-mqtt>=2.0

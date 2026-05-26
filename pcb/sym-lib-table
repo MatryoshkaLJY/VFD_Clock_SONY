@@ -1,0 +1,5 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "New_Library")(type "KiCad")(uri "${KIPRJMOD}/New_Library.kicad_sym")(options "")(descr ""))
+  (lib (name "EPC-INBN0BV1605UD_2025-06-27-altium-import")(type "KiCad")(uri "${KIPRJMOD}/EPC-INBN0BV1605UD_2025-06-27-altium-import.kicad_sym")(options "")(descr ""))
+)

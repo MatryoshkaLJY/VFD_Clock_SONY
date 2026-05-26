@@ -1,0 +1,21 @@
+[Unit]
+Description=Quasar-DPA VFD Codex bridge and system monitor
+Documentation=file:/home/matryoshka/nRF_SONYVFD/mcu/AGENTS.md
+After=default.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/matryoshka/nRF_SONYVFD
+Environment=PYTHONUNBUFFERED=1
+Environment=CODEX_VFD_HOST=127.0.0.1
+Environment=CODEX_VFD_PORT=8765
+Environment=CODEX_VFD_PC_DIR=/home/matryoshka/nRF_SONYVFD/pc
+Environment=CODEX_VFD_MONITOR_PAGE=1
+Environment=CODEX_VFD_EXTRA_ARGS=
+EnvironmentFile=-%h/.config/codex-vfd-bridge/env
+ExecStart=/usr/bin/python3 ${CODEX_VFD_PC_DIR}/codex_vfd_bridge.py --host ${CODEX_VFD_HOST} --port ${CODEX_VFD_PORT} --monitor-page ${CODEX_VFD_MONITOR_PAGE} $CODEX_VFD_EXTRA_ARGS
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,59 @@
+# OS/editor metadata
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+*.bak
+*.bkup
+.idea/
+.vscode/
+.claude/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+
+# Zephyr / nRF Connect SDK build outputs
+mcu/build/
+mcu/build-*/
+mcu/twister-out*/
+mcu/.west/
+mcu/zephyr/
+mcu/CMakeCache.txt
+mcu/CMakeFiles/
+mcu/cmake_install.cmake
+mcu/compile_commands.json
+mcu/.config
+mcu/.config.old
+mcu/merged.hex
+mcu/zephyr.hex
+mcu/zephyr.elf
+mcu/zephyr.map
+
+# Local firmware helper output
+mcu/.cache/
+
+# KiCad generated/local files
+pcb/*-backups/
+pcb/production/
+pcb/fp-info-cache
+pcb/*.lck
+pcb/*.tmp
+pcb/*.kicad_prl
+pcb/**/*.lck
+pcb/**/*.tmp
+
+# Logs and local runtime files
+*.log
+*.pid
+*.sock

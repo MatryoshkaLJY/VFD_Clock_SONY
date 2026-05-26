@@ -1,0 +1,314 @@
+/**
+ * Board overlay for Sony VFD nRF52832 custom hardware.
+ *
+ * Pin assignment (based on schematic):
+ *   P0.02 = AIN_R (ADC AIN0)
+ *   P0.03 = AIN_L (ADC AIN1)
+ *   P0.04 = DATA_33  (VFD data, SPI0 MOSI)
+ *   P0.05 = CLK_33   (VFD clock, SPI0 SCK)
+ *   P0.06 = STR_33   (VFD strobe, GPIO)
+ *   P0.07 = BLK_33   (VFD blank, GPIO)
+ *   P0.08 = UART_RXD
+ *   P0.09 = FLASH_WP (was NFC1, now GPIO via CONFIG_NFCT_PINS_AS_GPIOS)
+ *   P0.10 = FLASH_DO (SPI1 MISO, was NFC2)
+ *   P0.11 = FLASH_CS (SPI1 CS)
+ *   P0.12 = FLASH_DI (SPI1 MOSI)
+ *   P0.13 = FLASH_SCK (SPI1 SCK)
+ *   P0.15 = IMU_MISO (SPI2 MISO)
+ *   P0.16 = IMU_MOSI (SPI2 MOSI)
+ *   P0.17 = IMU_SCLK (SPI2 SCK)
+ *   P0.18 = SWO
+ *   P0.19 = INT1     (IMU interrupt 1)
+ *   P0.20 = INT2     (IMU interrupt 2)
+ *   P0.21 = (unused / dummy MISO for VFD SPI)
+ *   P0.22 = IMU_CS   (SPI2 CS)
+ *   P0.23 = Key1
+ *   P0.24 = Key2
+ *   P0.25 = I2S_MCK
+ *   P0.26 = I2S_SCK
+ *   P0.27 = I2S_LRCK
+ *   P0.28 = I2S_SDI
+ *   P0.29 = I2S_SDO
+ *   P0.30 = PWM1
+ *   P0.31 = PWM2
+ */
+
+/ {
+    aliases {
+        uart-serial = &uart0;
+        spi-vfd     = &spi0;
+        spi-flash   = &spi1;
+        spi-imu     = &spi2;
+        i2s-audio   = &i2s0;
+        pwm-out     = &pwm0;
+        adc-in      = &adc;
+    };
+
+    chosen {
+        zephyr,console    = &uart0;
+        zephyr,shell-uart = &uart0;
+    };
+
+    /* Buttons: active-low with internal pull-up */
+    buttons {
+        compatible = "gpio-keys";
+        key1: key_1 {
+            gpios = <&gpio0 23 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+            label = "Key 1";
+        };
+        key2: key_2 {
+            gpios = <&gpio0 24 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+            label = "Key 2";
+        };
+    };
+
+    /* VFD control signals (STR + BLK) as simple GPIO outputs */
+    vfd_gpios {
+        compatible = "gpio-leds";
+        vfd_str: vfd_str {
+            gpios = <&gpio0 6 GPIO_ACTIVE_HIGH>;
+            label = "VFD STR";
+        };
+        vfd_blk: vfd_blk {
+            gpios = <&gpio0 7 GPIO_ACTIVE_HIGH>;
+            label = "VFD BLK";
+        };
+    };
+
+    /* IMU interrupt lines */
+    imu_int_gpios {
+        compatible = "gpio-keys";
+        imu_int1: imu_int1 {
+            gpios = <&gpio0 19 GPIO_ACTIVE_LOW>;
+            label = "IMU INT1";
+        };
+        imu_int2: imu_int2 {
+            gpios = <&gpio0 20 GPIO_ACTIVE_LOW>;
+            label = "IMU INT2";
+        };
+    };
+};
+
+/* Disable NFC (P0.09/P0.10 used as GPIO) */
+&nfct {
+    status = "disabled";
+};
+
+/* Disable I2C0 so SPI0 can be used (same peripheral instance) */
+&i2c0 {
+    status = "disabled";
+};
+
+/* Disable I2C1 so SPI1 can be used (same peripheral instance) */
+&i2c1 {
+    status = "disabled";
+};
+
+&adc {
+    status = "okay";
+};
+
+&gpiote {
+    status = "okay";
+};
+
+&gpio0 {
+    status = "okay";
+};
+
+/* UART0: P0.08=RX, P0.09=TX @ 115200 */
+&uart0 {
+    status = "okay";
+    compatible = "nordic,nrf-uarte";
+    current-speed = <115200>;
+    pinctrl-0 = <&uart0_default>;
+    pinctrl-1 = <&uart0_sleep>;
+    pinctrl-names = "default", "sleep";
+};
+
+/*
+ * SPI0: VFD shift-register interface.
+ *   P0.04 = MOSI (DATA), P0.05 = SCK (CLK)
+ *   P0.21 = dummy MISO (not physically connected, SPIM requires a MISO pin)
+ *   STR (P0.06) and BLK (P0.07) are separate GPIOs.
+ */
+&spi0 {
+    compatible = "nordic,nrf-spi";
+    status = "okay";
+    pinctrl-0 = <&spi0_default>;
+    pinctrl-1 = <&spi0_sleep>;
+    pinctrl-names = "default", "sleep";
+};
+
+/*
+ * SPI1: GD25D10CT SPI Flash (1Mbit / 128KB).
+ *   P0.10 = MISO, P0.12 = MOSI, P0.13 = SCK, P0.11 = CS
+ *   P0.09 = WP (write-protect, controlled via GPIO)
+ */
+&spi1 {
+    compatible = "nordic,nrf-spi";
+    status = "okay";
+    pinctrl-0 = <&spi1_default>;
+    pinctrl-1 = <&spi1_sleep>;
+    pinctrl-names = "default", "sleep";
+    cs-gpios = <&gpio0 11 GPIO_ACTIVE_LOW>;
+
+    gd25d10ct: gd25d10ct@0 {
+        compatible = "jedec,spi-nor";
+        reg = <0>;
+        spi-max-frequency = <8000000>;
+        jedec-id = [c8 40 11];
+        size = <DT_SIZE_K(128)>;
+        has-dpd;
+        dpd-wakeup-sequence = <30000 20>, <1000 20000000>;
+        wp-gpios = <&gpio0 9 GPIO_ACTIVE_LOW>;
+    };
+};
+
+/*
+ * SPI2: BMI160 IMU.
+ *   P0.15 = MISO, P0.16 = MOSI, P0.17 = SCK, P0.22 = CS
+ *   P0.19 = INT1, P0.20 = INT2
+ */
+&spi2 {
+    compatible = "nordic,nrf-spim";
+    status = "okay";
+    pinctrl-0 = <&spi2_default>;
+    pinctrl-1 = <&spi2_sleep>;
+    pinctrl-names = "default", "sleep";
+    cs-gpios = <&gpio0 22 GPIO_ACTIVE_LOW>;
+
+    bmi270: bmi270@0 {
+        compatible = "bosch,bmi270_legacy", "bosch,bmi270";
+        reg = <0>;
+        spi-max-frequency = <8000000>;
+        /* INT1 = P0.19 (feature irq), INT2 = P0.20 (data-ready irq) */
+        irq-gpios = <&gpio0 19 GPIO_ACTIVE_LOW>, <&gpio0 20 GPIO_ACTIVE_LOW>;
+    };
+};
+
+/* I2S: P0.25=MCK, P0.26=SCK, P0.27=LRCK, P0.28=SDI, P0.29=SDO */
+&i2s0 {
+    status = "okay";
+    pinctrl-0 = <&i2s0_default>;
+    pinctrl-1 = <&i2s0_sleep>;
+    pinctrl-names = "default", "sleep";
+};
+
+/* PWM0: P0.30=PWM1, P0.31=PWM2 */
+&pwm0 {
+    status = "okay";
+    pinctrl-0 = <&pwm0_default>;
+    pinctrl-1 = <&pwm0_sleep>;
+    pinctrl-names = "default", "sleep";
+};
+
+/* Override pinctrl for all used peripherals */
+&pinctrl {
+    /* UART0: RX=P0.08, TX=P0.09 */
+    uart0_default: uart0_default {
+        group1 {
+            psels = <NRF_PSEL(UART_RX, 0, 8)>,
+                    <NRF_PSEL(UART_TX, 0, 9)>;
+        };
+    };
+    uart0_sleep: uart0_sleep {
+        group1 {
+            psels = <NRF_PSEL(UART_RX, 0, 8)>,
+                    <NRF_PSEL(UART_TX, 0, 9)>;
+            low-power-enable;
+        };
+    };
+
+    /* SPI0 (VFD): MOSI=P0.04, SCK=P0.05, MISO=P0.21 (dummy) */
+    spi0_default: spi0_default {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 0, 5)>,
+                    <NRF_PSEL(SPIM_MOSI, 0, 4)>,
+                    <NRF_PSEL(SPIM_MISO, 0, 21)>;
+        };
+    };
+    spi0_sleep: spi0_sleep {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 0, 5)>,
+                    <NRF_PSEL(SPIM_MOSI, 0, 4)>,
+                    <NRF_PSEL(SPIM_MISO, 0, 21)>;
+            low-power-enable;
+        };
+    };
+
+    /* SPI1 (Flash): MISO=P0.10, MOSI=P0.12, SCK=P0.13 */
+    spi1_default: spi1_default {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 0, 13)>,
+                    <NRF_PSEL(SPIM_MOSI, 0, 12)>,
+                    <NRF_PSEL(SPIM_MISO, 0, 10)>;
+        };
+    };
+    spi1_sleep: spi1_sleep {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 0, 13)>,
+                    <NRF_PSEL(SPIM_MOSI, 0, 12)>,
+                    <NRF_PSEL(SPIM_MISO, 0, 10)>;
+            low-power-enable;
+        };
+    };
+
+    /* SPI2 (IMU): MISO=P0.15, MOSI=P0.16, SCK=P0.17 */
+    spi2_default: spi2_default {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 0, 17)>,
+                    <NRF_PSEL(SPIM_MOSI, 0, 16)>,
+                    <NRF_PSEL(SPIM_MISO, 0, 15)>;
+        };
+    };
+    spi2_sleep: spi2_sleep {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 0, 17)>,
+                    <NRF_PSEL(SPIM_MOSI, 0, 16)>,
+                    <NRF_PSEL(SPIM_MISO, 0, 15)>;
+            low-power-enable;
+        };
+    };
+
+    /* I2S: MCK=P0.25, SCK=P0.26, LRCK=P0.27, SDIN=P0.28, SDOUT=P0.29 */
+    i2s0_default: i2s0_default {
+        group1 {
+            psels = <NRF_PSEL(I2S_SCK_M, 0, 26)>,
+                    <NRF_PSEL(I2S_LRCK_M, 0, 27)>,
+                    <NRF_PSEL(I2S_SDIN, 0, 28)>,
+                    <NRF_PSEL(I2S_SDOUT, 0, 29)>;
+        };
+        group2 {
+            psels = <NRF_PSEL(I2S_MCK, 0, 25)>;
+        };
+    };
+    i2s0_sleep: i2s0_sleep {
+        group1 {
+            psels = <NRF_PSEL(I2S_SCK_M, 0, 26)>,
+                    <NRF_PSEL(I2S_LRCK_M, 0, 27)>,
+                    <NRF_PSEL(I2S_SDIN, 0, 28)>,
+                    <NRF_PSEL(I2S_SDOUT, 0, 29)>;
+            low-power-enable;
+        };
+        group2 {
+            psels = <NRF_PSEL(I2S_MCK, 0, 25)>;
+            low-power-enable;
+        };
+    };
+
+    /* PWM0: CH0=P0.30, CH1=P0.31 */
+    pwm0_default: pwm0_default {
+        group1 {
+            psels = <NRF_PSEL(PWM_OUT0, 0, 30)>,
+                    <NRF_PSEL(PWM_OUT1, 0, 31)>;
+        };
+    };
+    pwm0_sleep: pwm0_sleep {
+        group1 {
+            psels = <NRF_PSEL(PWM_OUT0, 0, 30)>,
+                    <NRF_PSEL(PWM_OUT1, 0, 31)>;
+            low-power-enable;
+        };
+    };
+};
